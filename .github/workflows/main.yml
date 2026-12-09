@@ -16,9 +16,14 @@ on:
 env:
   CHECK_LABEL: training
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -59,6 +64,7 @@ jobs:
 
   test:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -75,8 +81,23 @@ jobs:
         uses: jdx/mise-action@v5.5.0
         with:
           install: true
+      - name: Locate pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache pnpm store
+        uses: actions/cache@v6.1.0
+        id: dependencies
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-${{ runner.arch }}-
       - name: Setup
         run: mise run setup
+      - name: Show cache result
+        env:
+          CACHE_HIT: ${{ steps.dependencies.outputs.cache-hit }}
+        run: printf 'Exact cache hit = %s\n' "$CACHE_HIT"
       - name: Test (${{ matrix.label }})
         run: mise run test
       - name: Upload test report
@@ -93,6 +114,7 @@ jobs:
 
   inspect-report:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     needs: test
     if: ${{ !cancelled() }}
     steps:
@@ -109,6 +131,7 @@ jobs:
   verify:
     name: CI result
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     needs: [lint, test]
     steps:
       - name: Result
@@ -116,6 +139,7 @@ jobs:
 
   parallel-demo:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -136,6 +160,7 @@ jobs:
 
   server-demo:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
