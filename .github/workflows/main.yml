@@ -33,7 +33,7 @@ jobs:
           install: true
       - name: Setup
         run: mise run setup
-      - name: Show workflow values
+      - name: Show workflow values (first run)
         run: |
           printf '%s\n' "$CHECK_LABEL"
           printf '%s\n' "$GITHUB_WORKFLOW"
