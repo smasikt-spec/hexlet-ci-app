@@ -58,9 +58,16 @@ jobs:
         run: mise run lint
 
   test:
-    runs-on: ubuntu-26.04
-    outputs:
-      report-name: ${{ steps.report-meta.outputs.report-name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            label: baseline
+          - os: ubuntu-26.04
+            label: current
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -70,16 +77,13 @@ jobs:
           install: true
       - name: Setup
         run: mise run setup
-      - name: Set report name
-        id: report-meta
-        run: echo "report-name=test-report" >> "$GITHUB_OUTPUT"
-      - name: Test
+      - name: Test (${{ matrix.label }})
         run: mise run test
       - name: Upload test report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: ${{ steps.report-meta.outputs.report-name }}
+          name: test-report-${{ matrix.os }}
           path: reports/test-results.xml
           retention-days: 7
           if-no-files-found: error
@@ -92,13 +96,15 @@ jobs:
     needs: test
     if: ${{ !cancelled() }}
     steps:
-      - name: Download test report
+      - name: Download test reports
         uses: actions/download-artifact@v8.0.2
         with:
-          name: ${{ needs.test.outputs.report-name }}
+          pattern: test-report-*
           path: received-report
-      - name: Check report
-        run: test -s received-report/test-results.xml
+      - name: Check Ubuntu 24.04 report
+        run: test -s received-report/test-report-ubuntu-24.04/test-results.xml
+      - name: Check Ubuntu 26.04 report
+        run: test -s received-report/test-report-ubuntu-26.04/test-results.xml
 
   verify:
     name: CI result
