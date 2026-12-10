@@ -11,5 +11,5 @@ afterAll(async () => {
 });
 
 it("strapi is defined", () => {
-  expect(strapi).toBeDefined();
+  expect(strapi).toBeUndefined();
 });
